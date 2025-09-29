@@ -1,0 +1,756 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <title>Simulador de Óptica Geométrica – Rafael Moreno Bañaga</title>
+  <style>
+    :root{
+      --bg1:#0f172a; --bg2:#111827; --card:#0b1220; --muted:#94a3b8; --pri:#60a5fa; --ok:#22c55e; --warn:#f59e0b; --bad:#ef4444;
+    }
+    *{box-sizing:border-box}
+    body{margin:0;font-family:system-ui,-apple-system,Segoe UI,Roboto,Inter,Ubuntu,"Helvetica Neue",Arial,sans-serif;color:#e5e7eb;background:linear-gradient(135deg,var(--bg1),var(--bg2)) min(100vh,100%)}
+    .wrap{max-width:1200px;margin:auto;padding:24px}
+    header{display:grid;gap:6px;place-items:center;margin-bottom:18px;text-align:center}
+    h1{margin:0;font-size:clamp(1.4rem,2.5vw,2.2rem)}
+    .author{opacity:.85;font-weight:600}
+    .tabs{display:flex;gap:8px;flex-wrap:wrap;position:sticky;top:0;z-index:10;background:transparent;margin:12px 0}
+    .tab{appearance:none;border:1px solid #1f2937;background:#0b1220;color:#e5e7eb;padding:10px 12px;border-radius:10px;cursor:pointer;transition:.2s;font-size:.9rem}
+    .tab[aria-selected="true"]{border-color:var(--pri);box-shadow:0 0 0 2px #1d4ed8 inset}
+    .panel{display:none;background:#0b1220;border:1px solid #1f2937;border-radius:16px;padding:18px;box-shadow:0 20px 50px rgba(0,0,0,.25);margin:10px 0}
+    .panel.active{display:block}
+
+    .grid{display:grid;gap:16px}
+    .two{grid-template-columns:1fr 330px}
+    .three{grid-template-columns:repeat(3,minmax(0,1fr))}
+    @media (max-width:900px){.two,.three{grid-template-columns:1fr}}
+
+    .card{background:#0e1729;border:1px solid #1f2937;border-radius:14px;padding:14px}
+    label{font-size:.85rem;color:#cbd5e1;display:block;margin:.25rem 0 .35rem}
+    input[type="range"],select,input[type="number"],input[type="text"]{width:100%;background:#0b1220;color:#e5e7eb;border:1px solid #233148;border-radius:10px;padding:8px}
+    .row{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+    .legend{display:flex;flex-wrap:wrap;gap:10px;font-size:.85rem;color:#cbd5e1}
+    .dot{width:10px;height:10px;border-radius:50%;display:inline-block;margin-right:6px;vertical-align:middle}
+
+    canvas{width:100%;height:420px;background:linear-gradient(#0a1220,#0a1220) padding-box;border-radius:12px;border:1px solid #203049}
+    .subtle{color:#93c5fd}
+
+    table{width:100%;border-collapse:collapse;margin-top:10px}
+    th,td{border:1px solid #1f2937;padding:8px 10px;text-align:center}
+    th{background:#0a1220}
+    .pill{display:inline-block;padding:2px 8px;border-radius:999px;border:1px solid #233148;font-size:.75rem}
+    .ok{color:#10b981;border-color:#10b981}
+    .bad{color:#ef4444;border-color:#ef4444}
+    .btn{background:#0b1220;border:1px solid #24406b;color:#e5e7eb;padding:8px 10px;border-radius:10px;cursor:pointer}
+    .btn:hover{border-color:#60a5fa}
+    .notice{background:#0a1220;border:1px dashed #334155;border-radius:12px;padding:12px;color:#cbd5e1}
+    .tag{font-size:.75rem;color:#9ca3af;border:1px solid #334155;border-radius:8px;padding:2px 6px;margin-left:8px}
+
+    .kpi{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+    .kpi .card{display:grid;gap:4px;align-content:center}
+    .kpi .val{font-weight:700;font-size:1.1rem}
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <header>
+      <h1>🔬 Simulador de Óptica Geométrica</h1>
+      <div class="author">Por: <strong>Rafael Moreno Bañaga</strong></div>
+      <div class="legend" aria-hidden="true">
+        <span><span class="dot" style="background:#ef4444"></span>Rayo incidente</span>
+        <span><span class="dot" style="background:#22c55e"></span>Rayo reflejado</span>
+        <span><span class="dot" style="background:#3b82f6"></span>Rayo refractado</span>
+        <span><span class="dot" style="background:#f59e0b"></span>Normal</span>
+      </div>
+    </header>
+
+    <nav class="tabs" role="tablist" aria-label="Pestañas">
+      <button class="tab" role="tab" aria-selected="true" data-panel="ejemplo">Ejemplo esperado</button>
+      <button class="tab" role="tab" aria-selected="false" data-panel="espectro">Espectro EM</button>
+      <button class="tab" role="tab" aria-selected="false" data-panel="niveles">Niveles / Modelos de la luz</button>
+      <button class="tab" role="tab" aria-selected="false" data-panel="rr">Reflexión & Refracción</button>
+      <button class="tab" role="tab" aria-selected="false" data-panel="tiempos">Tiempos de materiales</button>
+      <button class="tab" role="tab" aria-selected="false" data-panel="lentes">Lentes</button>
+      <button class="tab" role="tab" aria-selected="false" data-panel="espejos">Espejos</button>
+    </nav>
+
+    <!-- Panel: Ejemplo -->
+    <section id="ejemplo" class="panel active" role="tabpanel">
+      <h2>📌 Ejemplo de lo esperado</h2>
+      <p class="subtle">Escenario: <strong>Aire → Vidrio (BK7)</strong>, λ = <strong>589 nm</strong>, ángulo de incidencia <strong>30°</strong>, profundidad en el segundo medio <strong>10 cm</strong>. Con esto debes observar:</p>
+      <ul>
+        <li>Rayo <em>incidente</em>, <em>reflejado</em> (misma θ) y <em>refractado</em> (más cercano a la normal).</li>
+        <li>Ley de Snell cumplida, y cálculo del <strong>ángulo crítico</strong> (no aplica aire→vidrio).</li>
+        <li>Tabla con <strong>n₁</strong>, <strong>n₂</strong>, <strong>θᵢ</strong>, <strong>θᵣ</strong>, <strong>θₜ</strong>, <strong>Δx</strong> (desplazamiento lateral a 10 cm), <strong>tiempos de vuelo</strong>, y <strong>camino óptico</strong>.</li>
+        <li>Botón para cargar este ejemplo directo en la simulación.</li>
+      </ul>
+      <button class="btn" id="cargarEjemplo">Cargar valores en el simulador</button>
+      <div class="notice" style="margin-top:10px">Tip: Activa <strong>“Arcoíris (dispersión)”</strong> para ver el abanico de colores (variación de n(λ)).</div>
+    </section>
+
+    <!-- Panel: Espectro -->
+    <section id="espectro" class="panel" role="tabpanel">
+      <h2>📡 Espectro Electromagnético</h2>
+      <div class="card">
+        <div style="height:40px;border-radius:10px;background:linear-gradient(90deg,#f00,#ff8000,#ff0,#80ff00,#0f0,#00ff80,#0ff,#0080ff,#00f,#8000ff,#f0f);"></div>
+        <div class="row" style="margin-top:8px">
+          <div>Radio • Microondas • Infrarrojo • <strong>Visible</strong> • Ultravioleta • Rayos X • γ</div>
+          <div style="text-align:right"><span class="tag">c = λ·f</span> <span class="tag">n = c/v</span></div>
+        </div>
+      </div>
+      <table>
+        <tr><th>Tipo</th><th>λ (m)</th><th>f (Hz)</th><th>E (eV)</th></tr>
+        <tr><td>Radio</td><td>10³–10⁻¹</td><td>10⁵–10⁹</td><td>10⁻⁹–10⁻⁵</td></tr>
+        <tr><td><strong>Visible</strong></td><td>400–700 nm</td><td>4.3×10¹⁴–7.5×10¹⁴</td><td>1.8–3.1</td></tr>
+        <tr><td>Rayos X</td><td>10⁻¹¹–10⁻⁸</td><td>10¹⁶–10¹⁹</td><td>10²–10⁵</td></tr>
+      </table>
+    </section>
+
+    <!-- Panel: Niveles / Modelos -->
+    <section id="niveles" class="panel" role="tabpanel">
+      <h2>🧠 Niveles de la descripción de la luz</h2>
+      <div class="three grid">
+        <div class="card">
+          <h3>1) Geométrico (rayos)</h3>
+          <p>La luz viaja en líneas rectas. Explica <strong>reflexión</strong>, <strong>refracción</strong> y formación de imágenes con lentes/espejos.</p>
+          <div class="tag">Snell • Fermat (camino óptimo)</div>
+        </div>
+        <div class="card">
+          <h3>2) Ondulatorio</h3>
+          <p>La luz es onda EM: <strong>interferencia</strong>, <strong>difracción</strong>, <strong>polarización</strong>. La velocidad cambia con el medio: v = c/n.</p>
+          <div class="tag">c = λ·f</div>
+        </div>
+        <div class="card">
+          <h3>3) Cuántico (fotones)</h3>
+          <p>Energía cuantizada: E = h·f. Explica el <strong>efecto fotoeléctrico</strong> y el momento p = h/λ.</p>
+          <div class="tag">E = hc/λ</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Panel: Reflexión & Refracción -->
+    <section id="rr" class="panel" role="tabpanel">
+      <h2>🔄 Reflexión y Refracción</h2>
+      <div class="two grid">
+        <div class="card">
+          <canvas id="rrCanvas" width="700" height="420" aria-label="Simulación de rayos"></canvas>
+          <div class="legend" style="margin-top:8px">
+            <span class="tag">θᵢ = ángulo de incidencia</span>
+            <span class="tag">θᵣ = reflexión</span>
+            <span class="tag">θₜ = refracción</span>
+            <span class="tag">θc = crítico</span>
+          </div>
+        </div>
+        <div class="grid card" style="gap:10px">
+          <div class="row">
+            <div>
+              <label>Material 1 (arriba)</label>
+              <select id="mat1"></select>
+            </div>
+            <div>
+              <label>Material 2 (abajo)</label>
+              <select id="mat2"></select>
+            </div>
+          </div>
+          <div class="row">
+            <div>
+              <label>Longitud de onda λ (nm)</label>
+              <input type="range" id="lambda" min="380" max="750" value="589" />
+              <div class="subtle" id="lambdaVal">589 nm</div>
+            </div>
+            <div>
+              <label>Ángulo de incidencia θᵢ (°)</label>
+              <input type="range" id="theta" min="0" max="89" value="30" />
+              <div class="subtle" id="thetaVal">30°</div>
+            </div>
+          </div>
+          <div class="row">
+            <div>
+              <label>Profundidad de medición en material 2 (cm)</label>
+              <input type="range" id="depth" min="1" max="100" value="10" />
+              <div class="subtle" id="depthVal">10 cm</div>
+            </div>
+            <div>
+              <label>Trayecto antes de la interfaz en material 1 (cm)</label>
+              <input type="range" id="prePath" min="0" max="100" value="20" />
+              <div class="subtle" id="prePathVal">20 cm</div>
+            </div>
+          </div>
+          <div class="row">
+            <div>
+              <label><input type="checkbox" id="showDisp" /> Arcoíris (dispersión)</label>
+            </div>
+            <div>
+              <label><input type="checkbox" id="showLabels" checked /> Etiquetas de rayos</label>
+            </div>
+          </div>
+          <div class="row">
+            <button class="btn" id="swap">↕️ Intercambiar materiales</button>
+            <button class="btn" id="reset">Restablecer</button>
+          </div>
+        </div>
+      </div>
+
+      <div class="kpi" style="margin:12px 0">
+        <div class="card"><div>Índice n₁</div><div class="val" id="k_n1">–</div></div>
+        <div class="card"><div>Índice n₂</div><div class="val" id="k_n2">–</div></div>
+        <div class="card"><div>θₜ (refractado)</div><div class="val" id="k_t2">–</div></div>
+        <div class="card"><div>θc (crítico)</div><div class="val" id="k_tc">–</div></div>
+      </div>
+
+      <table id="resTable">
+        <thead>
+          <tr>
+            <th>Parámetro</th><th>Símbolo</th><th>Valor</th><th>Unidades</th><th>Nota</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr><td>Índice de refracción</td><td>n₁</td><td id="t_n1">–</td><td>—</td><td>Material 1</td></tr>
+          <tr><td>Índice de refracción</td><td>n₂</td><td id="t_n2">–</td><td>—</td><td>Material 2</td></tr>
+          <tr><td>Ángulo de incidencia</td><td>θᵢ</td><td id="t_ti">–</td><td>°</td><td>Con respecto a la normal</td></tr>
+          <tr><td>Ángulo de reflexión</td><td>θᵣ</td><td id="t_tr">–</td><td>°</td><td>θᵢ = θᵣ</td></tr>
+          <tr><td>Ángulo de refracción</td><td>θₜ</td><td id="t_tt">–</td><td>°</td><td>Ley de Snell</td></tr>
+          <tr><td>Ángulo crítico</td><td>θc</td><td id="t_tc">–</td><td>°</td><td class="tcNote">—</td></tr>
+          <tr><td>Desplazamiento lateral a profundidad d</td><td>Δx</td><td id="t_dx">–</td><td>cm</td><td>d en material 2</td></tr>
+          <tr><td>Longitud del trayecto en M2</td><td>s₂</td><td id="t_s2">–</td><td>cm</td><td>s₂ = d/cos θₜ</td></tr>
+          <tr><td>Tiempo de vuelo en M1</td><td>t₁</td><td id="t_t1">–</td><td>ns</td><td>pretrayecto</td></tr>
+          <tr><td>Tiempo de vuelo en M2</td><td>t₂</td><td id="t_t2">–</td><td>ns</td><td>hasta d</td></tr>
+          <tr><td>Camino óptico total</td><td>OPL</td><td id="t_opl">–</td><td>cm·índice</td><td>n₁·s₁ + n₂·s₂</td></tr>
+        </tbody>
+      </table>
+
+      <div class="card" style="margin-top:12px">
+        <h3>Teoría breve</h3>
+        <ul>
+          <li><strong>Ley de Snell:</strong> n₁·senθ₁ = n₂·senθ₂</li>
+          <li><strong>Reflexión:</strong> θᵣ = θᵢ</li>
+          <li><strong>Ángulo crítico:</strong> θc = arcsen(n₂/n₁) si <em>n₁ &gt; n₂</em>. Si no, <span class="pill bad">no hay R.T.I.</span></li>
+          <li><strong>Dispersión:</strong> n = n(λ). La variación de n con λ produce abanico de colores.</li>
+        </ul>
+      </div>
+    </section>
+
+    <!-- Panel: Tiempos de Materiales -->
+    <section id="tiempos" class="panel" role="tabpanel">
+      <h2>⏱️ Tiempos de tránsito por material</h2>
+      <div class="two grid">
+        <div class="card">
+          <div class="row">
+            <div>
+              <label>Longitud de onda λ (nm)</label>
+              <input type="range" id="tm_lambda" min="380" max="750" value="589"/>
+              <div class="subtle" id="tm_lambdaVal">589 nm</div>
+            </div>
+            <div>
+              <label>Espesor / distancia (cm)</label>
+              <input type="range" id="tm_len" min="1" max="100" value="10"/>
+              <div class="subtle" id="tm_lenVal">10 cm</div>
+            </div>
+          </div>
+          <table id="tm_table" style="margin-top:10px">
+            <thead>
+              <tr><th>#</th><th>Material</th><th>Modelo</th><th>n(λ)</th><th>v = c/n</th><th>t (ns)</th></tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+        <div class="card">
+          <h3>Agregar material personalizado</h3>
+          <p class="subtle">Puedes definir un índice <em>constante</em> o un modelo de <em>Cauchy</em> n(λ) = A + B/λ² (λ en μm).</p>
+          <div class="row">
+            <div><label>Nombre</label><input id="pm_name" placeholder="Ej. Mi vidrio"/></div>
+            <div>
+              <label>Modelo</label>
+              <select id="pm_model">
+                <option value="constant">Constante</option>
+                <option value="cauchy">Cauchy (A + B/λ²)</option>
+              </select>
+            </div>
+          </div>
+          <div class="row">
+            <div><label>A (si Cauchy) o n (si constante)</label><input id="pm_A" type="number" step="0.0001" placeholder="1.50"/></div>
+            <div><label>B (solo Cauchy, μm²)</label><input id="pm_B" type="number" step="0.0001" placeholder="0.0042"/></div>
+          </div>
+          <button class="btn" id="pm_add">Agregar a la lista</button>
+          <div class="notice" style="margin-top:10px">Los materiales personalizados quedan disponibles en todos los selectores (se guardan en tu navegador).</div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Panel: Lentes -->
+    <section id="lentes" class="panel" role="tabpanel">
+      <h2>🔍 Lentes (teoría + simulación)</h2>
+      <div class="two grid">
+        <div class="card"><canvas id="lensCanvas" width="720" height="420"></canvas></div>
+        <div class="card grid">
+          <label>Tipo de lente</label>
+          <select id="lensType">
+            <option value="convex">Convexa (convergente)</option>
+            <option value="concave">Cóncava (divergente)</option>
+            <option value="biconvex">Biconvexa</option>
+            <option value="biconcave">Bicóncava</option>
+            <option value="planoconvex">Plano–Convexa</option>
+            <option value="planoconcave">Plano–Cóncava</option>
+          </select>
+          <label>Distancia focal f (cm)</label>
+          <input type="range" id="focal" min="5" max="60" value="20"/>
+          <div class="subtle" id="focalVal">20 cm</div>
+          <label>Posición del objeto dₒ (cm)</label>
+          <input type="range" id="objDist" min="5" max="120" value="30"/>
+          <div class="subtle" id="objVal">30 cm</div>
+          <div class="kpi">
+            <div class="card"><div>dᵢ</div><div class="val" id="lens_di">–</div></div>
+            <div class="card"><div>M</div><div class="val" id="lens_M">–</div></div>
+            <div class="card"><div>Tipo</div><div class="val" id="lens_type">–</div></div>
+            <div class="card"><div>Focos</div><div class="val">F, F'</div></div>
+          </div>
+        </div>
+      </div>
+      <div class="card" style="margin-top:10px">
+        <strong>Ecuaciones:</strong> 1/f = 1/dₒ + 1/dᵢ • M = −dᵢ/dₒ = hᵢ/hₒ
+      </div>
+    </section>
+
+    <!-- Panel: Espejos -->
+    <section id="espejos" class="panel" role="tabpanel">
+      <h2>🪞 Espejos (teoría + simulación)</h2>
+      <div class="two grid">
+        <div class="card"><canvas id="mirrorCanvas" width="720" height="420"></canvas></div>
+        <div class="card grid">
+          <label>Tipo de espejo</label>
+          <select id="mirrorType">
+            <option value="concave">Cóncavo (convergente)</option>
+            <option value="convex">Convexo (divergente)</option>
+            <option value="plane">Plano</option>
+            <option value="parabolic">Parabólico (aprox.)</option>
+          </select>
+          <label>Distancia focal f (cm)</label>
+          <input type="range" id="mirrorF" min="5" max="60" value="20"/>
+          <div class="subtle" id="mirrorFVal">20 cm</div>
+          <label>Posición del objeto dₒ (cm)</label>
+          <input type="range" id="mirrorObj" min="5" max="120" value="30"/>
+          <div class="subtle" id="mirrorObjVal">30 cm</div>
+          <div class="kpi">
+            <div class="card"><div>dᵢ</div><div class="val" id="mir_di">–</div></div>
+            <div class="card"><div>M</div><div class="val" id="mir_M">–</div></div>
+            <div class="card"><div>Tipo</div><div class="val" id="mir_type">–</div></div>
+            <div class="card"><div>Foco</div><div class="val">F</div></div>
+          </div>
+        </div>
+      </div>
+      <div class="card" style="margin-top:10px">
+        <strong>Ecuaciones:</strong> 1/f = 1/dₒ + 1/dᵢ • M = −dᵢ/dₒ
+      </div>
+    </section>
+  </div>
+
+  <script>
+    // ===== Utilidades =====
+    const c = 2.998e8; // m/s
+    const toRad = d=>d*Math.PI/180;
+    const toDeg = r=>r*180/Math.PI;
+    const clamp = (x,a,b)=>Math.max(a,Math.min(b,x));
+
+    function nmToColor(w){ // 380–750 nm
+      let r=0,g=0,b=0,int=1,wl=w;
+      if(wl>=380&&wl<440){r=-(wl-440)/(440-380);g=0;b=1}
+      else if(wl<490){r=0;g=(wl-440)/(490-440);b=1}
+      else if(wl<510){r=0;g=1;b=-(wl-510)/(510-490)}
+      else if(wl<580){r=(wl-510)/(580-510);g=1;b=0}
+      else if(wl<645){r=1;g=-(wl-645)/(645-580);b=0}
+      else if(wl<=750){r=1;g=0;b=0}
+      if(wl<420) int=0.3+0.7*(wl-380)/(420-380); else if(wl>700) int=0.3+0.7*(750-wl)/(750-700);
+      r=Math.round(255*r*int);g=Math.round(255*g*int);b=Math.round(255*b*int);return `rgb(${r},${g},${b})`;
+    }
+
+    // ===== Materiales (n(λ)) =====
+    const defaultMaterials = [
+      {key:'aire', name:'Aire', model:'constant', A:1.0003},
+      {key:'agua', name:'Agua (20°C)', model:'cauchy', A:1.322, B:0.0030},
+      {key:'hielo', name:'Hielo', model:'constant', A:1.31},
+      {key:'aceite', name:'Aceite vegetal', model:'constant', A:1.47},
+      {key:'glicerina', name:'Glicerina', model:'constant', A:1.473},
+      {key:'pmma', name:'Acrílico (PMMA)', model:'constant', A:1.49},
+      {key:'pc', name:'Policarbonato', model:'constant', A:1.585},
+      {key:'bk7', name:'Vidrio BK7 (crown)', model:'cauchy', A:1.5046, B:0.0042},
+      {key:'flint', name:'Vidrio flint', model:'cauchy', A:1.62, B:0.0120},
+      {key:'cuarzo', name:'Cuarzo fundido', model:'cauchy', A:1.443, B:0.0040},
+      {key:'safiro', name:'Zafiro', model:'constant', A:1.76},
+      {key:'diamante', name:'Diamante', model:'constant', A:2.42},
+      {key:'fluorita', name:'Fluorita (CaF₂)', model:'cauchy', A:1.433, B:0.0035},
+      {key:'nacl', name:'Cloruro de sodio (NaCl)', model:'constant', A:1.544}
+    ];
+
+    function getCustomMaterials(){
+      try{const raw=localStorage.getItem('optics_custom_mats');return raw?JSON.parse(raw):[]}catch{ return []}
+    }
+    function setCustomMaterials(arr){
+      localStorage.setItem('optics_custom_mats', JSON.stringify(arr));
+    }
+
+    function nOf(material, lambda_nm){
+      const λμm = lambda_nm/1000; // μm
+      if(material.model==='constant') return material.A;
+      // Cauchy n = A + B/λ² (λ en μm)
+      return material.A + (material.B||0)/(λμm*λμm);
+    }
+
+    function allMaterials(){
+      return [...defaultMaterials, ...getCustomMaterials()];
+    }
+
+    // ===== UI helpers =====
+    function fillMaterialSelect(sel){
+      const mats = allMaterials();
+      sel.innerHTML='';
+      mats.forEach((m,i)=>{
+        const opt=document.createElement('option');
+        opt.value = m.key || ('custom_'+i);
+        opt.textContent = `${m.name}`;
+        sel.appendChild(opt);
+      });
+    }
+    function getMaterialByKey(key){
+      const mats=allMaterials();
+      return mats.find(m=>m.key===key) || mats.find((m,i)=>('custom_'+i)===key) || mats[0];
+    }
+
+    // ===== Pestañas =====
+    document.querySelectorAll('.tab').forEach(btn=>{
+      btn.addEventListener('click',()=>{
+        document.querySelectorAll('.tab').forEach(b=>b.setAttribute('aria-selected','false'));
+        btn.setAttribute('aria-selected','true');
+        const id=btn.dataset.panel; document.querySelectorAll('.panel').forEach(p=>p.classList.remove('active'));
+        document.getElementById(id).classList.add('active');
+      })
+    });
+
+    // ===== Reflexión & Refracción =====
+    const rr = {
+      canvas: document.getElementById('rrCanvas'),
+      ctx: null,
+      controls: {
+        mat1: document.getElementById('mat1'),
+        mat2: document.getElementById('mat2'),
+        lambda: document.getElementById('lambda'),
+        theta: document.getElementById('theta'),
+        depth: document.getElementById('depth'),
+        prePath: document.getElementById('prePath'),
+        showDisp: document.getElementById('showDisp'),
+        showLabels: document.getElementById('showLabels'),
+        lambdaVal: document.getElementById('lambdaVal'),
+        thetaVal: document.getElementById('thetaVal'),
+        depthVal: document.getElementById('depthVal'),
+        prePathVal: document.getElementById('prePathVal'),
+        swap: document.getElementById('swap'),
+        reset: document.getElementById('reset')
+      },
+      kpis: {
+        n1: document.getElementById('k_n1'),
+        n2: document.getElementById('k_n2'),
+        t2: document.getElementById('k_t2'),
+        tc: document.getElementById('k_tc'),
+      },
+      table: {
+        n1: document.getElementById('t_n1'),
+        n2: document.getElementById('t_n2'),
+        ti: document.getElementById('t_ti'),
+        tr: document.getElementById('t_tr'),
+        tt: document.getElementById('t_tt'),
+        tc: document.getElementById('t_tc'),
+        tcNote: document.querySelector('.tcNote'),
+        dx: document.getElementById('t_dx'),
+        s2: document.getElementById('t_s2'),
+        t1: document.getElementById('t_t1'),
+        t2time: document.getElementById('t_t2'),
+        opl: document.getElementById('t_opl'),
+      }
+    };
+
+    rr.ctx = rr.canvas.getContext('2d');
+
+    // Inicializar selects de materiales
+    fillMaterialSelect(rr.controls.mat1);
+    fillMaterialSelect(rr.controls.mat2);
+    rr.controls.mat1.value = 'aire';
+    rr.controls.mat2.value = 'bk7';
+
+    function drawRR(){
+      const ctx = rr.ctx; const W = rr.canvas.width, H = rr.canvas.height;
+      ctx.clearRect(0,0,W,H);
+      // Interfaz y normal
+      const cx = W/2, cy = H/2;
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = '#1f2937';
+      ctx.beginPath(); ctx.moveTo(0,cy); ctx.lineTo(W,cy); ctx.stroke();
+
+      // etiquetar medios
+      ctx.fillStyle = '#9ca3af'; ctx.font='12px system-ui';
+      const m1 = getMaterialByKey(rr.controls.mat1.value);
+      const m2 = getMaterialByKey(rr.controls.mat2.value);
+      const λ = +rr.controls.lambda.value; rr.controls.lambdaVal.textContent = `${λ} nm`;
+      const θi = +rr.controls.theta.value; rr.controls.thetaVal.textContent = `${θi}°`;
+      const d_cm = +rr.controls.depth.value; rr.controls.depthVal.textContent = `${d_cm} cm`;
+      const s1_cm = +rr.controls.prePath.value; rr.controls.prePathVal.textContent = `${s1_cm} cm`;
+
+      const n1 = nOf(m1, λ), n2 = nOf(m2, λ);
+
+      ctx.fillText(`${m1.name} (n₁=${n1.toFixed(4)})`, 12, 18);
+      ctx.fillText(`${m2.name} (n₂=${n2.toFixed(4)})`, 12, H-10);
+
+      // Normal punteada
+      ctx.setLineDash([6,6]); ctx.strokeStyle='#f59e0b'; ctx.beginPath(); ctx.moveTo(cx,0); ctx.lineTo(cx,H); ctx.stroke(); ctx.setLineDash([]);
+
+      // Ángulos
+      const θiRad = toRad(θi);
+
+      // Ángulo crítico si aplica (n1>n2)
+      let θc = null;
+      if(n1>n2){ θc = toDeg(Math.asin(clamp(n2/n1,-1,1))); }
+
+      // Refracción (Snell)
+      let sinθt = (n1/n2)*Math.sin(θiRad);
+      let TIR = false;
+      if(n1>n2 && Math.abs(sinθt)>1){ TIR = true; }
+      const θt = TIR? null : toDeg(Math.asin(clamp(sinθt,-1,1)));
+
+      // Dibujo de rayos base
+      const L = 180; // longitud para dibujar
+      // Incidente (arriba hacia interfaz)
+      ctx.strokeStyle='#ef4444'; ctx.lineWidth=3; ctx.beginPath();
+      const ix = cx - L*Math.sin(θiRad), iy = cy - L*Math.cos(θiRad);
+      ctx.moveTo(ix,iy); ctx.lineTo(cx,cy); ctx.stroke();
+      if(document.getElementById('showLabels').checked){ ctx.fillStyle='#ef4444'; ctx.fillText('Incidente', ix+10, iy+14); }
+
+      // Reflejado (ángulo igual)
+      ctx.strokeStyle='#22c55e'; ctx.lineWidth=3; ctx.beginPath();
+      const rx = cx + L*Math.sin(θiRad), ry = cy - L*Math.cos(θiRad);
+      ctx.moveTo(cx,cy); ctx.lineTo(rx,ry); ctx.stroke();
+      if(document.getElementById('showLabels').checked){ ctx.fillStyle='#22c55e'; ctx.fillText('Reflejado', rx-70, ry-8); }
+
+      // Refractado
+      if(!TIR){
+        const θtRad = toRad(θt);
+        ctx.strokeStyle='#3b82f6'; ctx.lineWidth=3; ctx.beginPath();
+        const tx = cx + L*Math.sin(θtRad), ty = cy + L*Math.cos(θtRad);
+        ctx.moveTo(cx,cy); ctx.lineTo(tx,ty); ctx.stroke();
+        if(document.getElementById('showLabels').checked){ ctx.fillStyle='#3b82f6'; ctx.fillText('Refractado', tx-80, ty+14); }
+
+        // Arcoíris (dispersión)
+        if(rr.controls.showDisp.checked){
+          for(let w=380; w<=750; w+=20){
+            const n1w=nOf(m1,w), n2w=nOf(m2,w);
+            const st=(n1w/n2w)*Math.sin(θiRad);
+            if(Math.abs(st)<=1){
+              const θtw=Math.asin(st);
+              ctx.strokeStyle=nmToColor(w); ctx.globalAlpha=.8; ctx.lineWidth=2;
+              ctx.beginPath();
+              const txw=cx + (L-20)*Math.sin(θtw), tyw=cy + (L-20)*Math.cos(θtw);
+              ctx.moveTo(cx,cy); ctx.lineTo(txw,tyw); ctx.stroke();
+              ctx.globalAlpha=1;
+            }
+          }
+        }
+      } else {
+        // texto RTI
+        ctx.fillStyle='#fca5a5'; ctx.fillText('Reflexión total interna', cx+8, cy+16);
+      }
+
+      // Medidas a profundidad d en material 2
+      let Δx='—', s2='—', t1='—', t2='—', opl='—';
+      const s1_m = s1_cm/100; // m
+      const v1 = c/n1, v2 = c/n2;
+      const t1_s = s1_m / v1; // s
+      if(!TIR){
+        const θtRad = toRad(θt);
+        const d_m = (d_cm/100); // vertical
+        const s2_m = d_m / Math.cos(θtRad);
+        const dx_m = Math.tan(θtRad) * d_m;
+        const t2_s = s2_m / v2;
+        const opl_cm = n1*s1_cm + n2*(s2_m*100);
+        Δx = (dx_m*100).toFixed(2);
+        s2 = (s2_m*100).toFixed(2);
+        t1 = (t1_s*1e9).toFixed(3);
+        t2 = (t2_s*1e9).toFixed(3);
+        opl = opl_cm.toFixed(2);
+      } else {
+        t1 = (t1_s*1e9).toFixed(3);
+      }
+
+      // KPIs
+      rr.kpis.n1.textContent = n1.toFixed(4);
+      rr.kpis.n2.textContent = n2.toFixed(4);
+      rr.kpis.t2.textContent = TIR? '—' : `${θt.toFixed(2)}°`;
+      rr.kpis.tc.textContent = θc? `${θc.toFixed(2)}°` : '—';
+
+      // Tabla
+      rr.table.n1.textContent = n1.toFixed(4);
+      rr.table.n2.textContent = n2.toFixed(4);
+      rr.table.ti.textContent = θi.toFixed(2);
+      rr.table.tr.textContent = θi.toFixed(2);
+      rr.table.tt.textContent = TIR? 'RTI' : θt.toFixed(2);
+      rr.table.tc.textContent = θc? θc.toFixed(2) : '—';
+      rr.table.tcNote.textContent = n1>n2? 'Aplica si n₁>n₂' : 'No aplica (n₁≤n₂)';
+      rr.table.dx.textContent = Δx;
+      rr.table.s2.textContent = s2;
+      rr.table.t1.textContent = t1;
+      rr.table.t2time.textContent = t2;
+      rr.table.opl.textContent = opl;
+
+      // Dibujar arcos de ángulo (decorativo)
+      ctx.strokeStyle='#ef4444'; ctx.beginPath(); ctx.arc(cx,cy,28,-Math.PI/2,-Math.PI/2+θiRad); ctx.stroke();
+      if(!TIR){ const θtRad = toRad(θt); ctx.strokeStyle='#3b82f6'; ctx.beginPath(); ctx.arc(cx,cy,28,Math.PI/2-θtRad,Math.PI/2); ctx.stroke(); }
+    }
+
+    // Listeners
+    ['lambda','theta','depth','prePath','showDisp','showLabels','mat1','mat2'].forEach(id=>{
+      const el = rr.controls[id] || document.getElementById(id);
+      el.addEventListener('input', drawRR);
+      el.addEventListener('change', drawRR);
+    });
+    rr.controls.swap.addEventListener('click',()=>{
+      const a=rr.controls.mat1.value; rr.controls.mat1.value=rr.controls.mat2.value; rr.controls.mat2.value=a; drawRR();
+    });
+    rr.controls.reset.addEventListener('click',()=>{
+      rr.controls.mat1.value='aire'; rr.controls.mat2.value='bk7';
+      rr.controls.lambda.value=589; rr.controls.theta.value=30; rr.controls.depth.value=10; rr.controls.prePath.value=20; drawRR();
+    });
+
+    // botón ejemplo
+    document.getElementById('cargarEjemplo').addEventListener('click',()=>{
+      document.querySelector('[data-panel="rr"]').click();
+      rr.controls.mat1.value='aire'; rr.controls.mat2.value='bk7'; rr.controls.lambda.value=589; rr.controls.theta.value=30; rr.controls.depth.value=10; rr.controls.prePath.value=20; drawRR();
+    });
+
+    // ===== Tiempos de materiales =====
+    const tm = {
+      λ: document.getElementById('tm_lambda'), λVal: document.getElementById('tm_lambdaVal'),
+      L: document.getElementById('tm_len'), LVal: document.getElementById('tm_lenVal'),
+      table: document.querySelector('#tm_table tbody')
+    };
+
+    function refreshTM(){
+      const λ = +tm.λ.value; tm.λVal.textContent = `${λ} nm`;
+      const Lcm = +tm.L.value; tm.LVal.textContent = `${Lcm} cm`;
+      const Lm = Lcm/100;
+      const mats = allMaterials();
+      tm.table.innerHTML='';
+      mats.forEach((m,i)=>{
+        const n = nOf(m,λ); const v = c/n; const t = Lm / v; // s
+        const tr = document.createElement('tr');
+        tr.innerHTML = `<td>${i+1}</td><td>${m.name}</td><td>${m.model}</td><td>${n.toFixed(4)}</td><td>${(v/1e8).toFixed(3)}×10⁸ m/s</td><td>${(t*1e9).toFixed(3)}</td>`;
+        tm.table.appendChild(tr);
+      })
+    }
+
+    tm.λ.addEventListener('input', refreshTM); tm.L.addEventListener('input', refreshTM);
+
+    // Agregar material personalizado
+    document.getElementById('pm_add').addEventListener('click',()=>{
+      const name = document.getElementById('pm_name').value.trim(); if(!name){alert('Pon un nombre');return}
+      const model = document.getElementById('pm_model').value;
+      const A = parseFloat(document.getElementById('pm_A').value);
+      const B = parseFloat(document.getElementById('pm_B').value);
+      if(!isFinite(A)){ alert('Ingresa A (o n si es constante)'); return }
+      const arr = getCustomMaterials();
+      arr.push({ key: 'c_'+Date.now(), name, model, A, B: isFinite(B)?B:0 });
+      setCustomMaterials(arr);
+      fillMaterialSelect(rr.controls.mat1); fillMaterialSelect(rr.controls.mat2);
+      refreshTM();
+      alert('Material agregado');
+    });
+
+    // ===== Lentes =====
+    const lens = {c:document.getElementById('lensCanvas').getContext('2d')};
+    function drawLens(){
+      const ctx=lens.c, W=ctx.canvas.width, H=ctx.canvas.height, cx=W/2, cy=H/2; ctx.clearRect(0,0,W,H);
+      const type = document.getElementById('lensType').value;
+      const f = +document.getElementById('focal').value; document.getElementById('focalVal').textContent = f+' cm';
+      const dobj = +document.getElementById('objDist').value; document.getElementById('objVal').textContent = dobj+' cm';
+      const scale=4;
+      // eje óptico
+      ctx.setLineDash([6,6]); ctx.strokeStyle='#475569'; ctx.beginPath(); ctx.moveTo(0,cy); ctx.lineTo(W,cy); ctx.stroke(); ctx.setLineDash([]);
+      // lente
+      ctx.strokeStyle='#e2e8f0'; ctx.lineWidth=4; ctx.beginPath();
+      if(['convex','biconvex'].includes(type)){ ctx.arc(cx-20,cy,80,-Math.PI/3,Math.PI/3); ctx.arc(cx+20,cy,80,2*Math.PI/3,4*Math.PI/3); }
+      else if(['concave','biconcave'].includes(type)){ ctx.moveTo(cx,cy-80); ctx.lineTo(cx,cy+80); ctx.arc(cx+60,cy,80,Math.PI-Math.PI/3,Math.PI+Math.PI/3); ctx.arc(cx-60,cy,80,-Math.PI/3,Math.PI/3); }
+      else if(type==='planoconvex'){ ctx.moveTo(cx,cy-80); ctx.lineTo(cx,cy+80); ctx.arc(cx+20,cy,80,2*Math.PI/3,4*Math.PI/3); }
+      else { /* planoconcave */ ctx.moveTo(cx,cy-80); ctx.lineTo(cx,cy+80); ctx.arc(cx-60,cy,80,-Math.PI/3,Math.PI/3); }
+      ctx.stroke();
+      const convergent = ['convex','biconvex','planoconvex'].includes(type);
+      const F = convergent? f : -f;
+      const di = (F*dobj)/(dobj-F); const M = -di/dobj;
+      let imgType = (di>0? (M>0? 'Real, derecha' : 'Real, invertida') : 'Virtual, derecha');
+      // objeto
+      ctx.strokeStyle='#ef4444'; ctx.lineWidth=3; const xobj = cx - dobj*scale; const h=40; ctx.beginPath(); ctx.moveTo(xobj,cy); ctx.lineTo(xobj,cy-h); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(xobj,cy-h); ctx.lineTo(xobj-6,cy-h+10); ctx.moveTo(xobj,cy-h); ctx.lineTo(xobj+6,cy-h+10); ctx.stroke();
+      // rayos
+      // 1) paralelo → foco
+      ctx.strokeStyle='#22c55e'; ctx.lineWidth=2; ctx.beginPath(); ctx.moveTo(xobj,cy-h); ctx.lineTo(cx,cy-h); ctx.stroke();
+      if(convergent){ ctx.beginPath(); ctx.moveTo(cx,cy-h); ctx.lineTo(cx+F*scale,cy); ctx.stroke(); }
+      else { const m = h/(F*scale); ctx.beginPath(); ctx.moveTo(cx,cy-h); ctx.lineTo(W, cy-h - m*(W-cx)); ctx.stroke(); }
+      // 2) centro óptico
+      ctx.strokeStyle='#3b82f6'; ctx.beginPath(); ctx.moveTo(xobj,cy-h); ctx.lineTo(W, cy-h*(W-xobj)/(cx-xobj)); ctx.stroke();
+      // 3) por el foco → paralelo
+      ctx.strokeStyle='#a78bfa'; ctx.beginPath(); ctx.moveTo(xobj,cy-h); if(convergent){ ctx.lineTo(cx-F*scale,cy); ctx.moveTo(cx,cy-h); ctx.lineTo(W,cy-h); } else { ctx.lineTo(cx,cy); ctx.moveTo(cx,cy); ctx.lineTo(W,cy-h); } ctx.stroke();
+      // imagen
+      if(Math.abs(di)*scale < W/2 && Math.abs(di)>1){ const xi = cx + di*scale; const hi = Math.abs(M)*h*(M>0?1:-1);
+        ctx.strokeStyle = di>0? '#60a5fa' : '#f472b6'; ctx.lineWidth=3; ctx.beginPath(); ctx.moveTo(xi,cy); ctx.lineTo(xi, cy - hi); ctx.stroke();
+      }
+      // focos
+      ctx.fillStyle='#f59e0b'; [ -Math.abs(F), Math.abs(F) ].forEach(Fs=>{ ctx.beginPath(); ctx.arc(cx + Fs*scale, cy, 4, 0, 2*Math.PI); ctx.fill();});
+      document.getElementById('lens_di').textContent = di.toFixed(1)+' cm';
+      document.getElementById('lens_M').textContent = M.toFixed(2)+'×';
+      document.getElementById('lens_type').textContent = imgType;
+    }
+    ['lensType','focal','objDist'].forEach(id=>document.getElementById(id).addEventListener('input',drawLens));
+
+    // ===== Espejos =====
+    const mir = {c:document.getElementById('mirrorCanvas').getContext('2d')};
+    function drawMirror(){
+      const ctx=mir.c, W=ctx.canvas.width, H=ctx.canvas.height, cx=W/2, cy=H/2; ctx.clearRect(0,0,W,H);
+      const type=document.getElementById('mirrorType').value; const f=+document.getElementById('mirrorF').value; document.getElementById('mirrorFVal').textContent=f+' cm';
+      const dobj=+document.getElementById('mirrorObj').value; document.getElementById('mirrorObjVal').textContent=dobj+' cm';
+      const scale=4;
+      ctx.setLineDash([6,6]); ctx.strokeStyle='#475569'; ctx.beginPath(); ctx.moveTo(0,cy); ctx.lineTo(W,cy); ctx.stroke(); ctx.setLineDash([]);
+      // espejo
+      ctx.strokeStyle='#e2e8f0'; ctx.lineWidth=6; ctx.beginPath();
+      if(type==='concave'){ ctx.arc(cx+40,cy,80,Math.PI-Math.PI/3,Math.PI+Math.PI/3); }
+      else if(type==='convex'){ ctx.arc(cx-40,cy,80,-Math.PI/3,Math.PI/3); }
+      else if(type==='plane'){ ctx.moveTo(cx,cy-90); ctx.lineTo(cx,cy+90); }
+      else { ctx.moveTo(cx,cy-80); ctx.quadraticCurveTo(cx+30,cy,cx,cy+80);} ctx.stroke();
+      let F = (type==='convex')? -f : (type==='plane'? Infinity : f);
+      let di, M, imgType;
+      if(type==='plane'){ di = -dobj; M=1; imgType='Virtual, derecha'; }
+      else { const Fo=F; di = (Fo*dobj)/(dobj-Fo); M = -di/dobj; imgType = (di>0? (M>0? 'Real, derecha' : 'Real, invertida') : 'Virtual, derecha'); }
+      // objeto
+      ctx.strokeStyle='#ef4444'; ctx.lineWidth=3; const xobj = cx - dobj*scale; const h=40; ctx.beginPath(); ctx.moveTo(xobj,cy); ctx.lineTo(xobj,cy-h); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(xobj,cy-h); ctx.lineTo(xobj-6,cy-h+10); ctx.moveTo(xobj,cy-h); ctx.lineTo(xobj+6,cy-h+10); ctx.stroke();
+      // rayos
+      if(type!=='plane'){
+        // paralelo → foco
+        ctx.strokeStyle='#22c55e'; ctx.lineWidth=2; ctx.beginPath(); ctx.moveTo(xobj,cy-h); ctx.lineTo(cx,cy-h); ctx.stroke();
+        if(type==='concave'){ ctx.beginPath(); ctx.moveTo(cx,cy-h); ctx.lineTo(cx - f*scale, cy); ctx.stroke(); }
+        else { const m = h/(f*scale); ctx.beginPath(); ctx.moveTo(cx,cy-h); ctx.lineTo(0, cy-h - m*cx); ctx.stroke(); }
+        // centro curvatura aprox (2f)
+        ctx.strokeStyle='#3b82f6'; ctx.beginPath(); ctx.moveTo(xobj,cy-h); if(type==='concave'){ ctx.lineTo(cx-2*f*scale,cy); ctx.moveTo(cx,cy-h); ctx.lineTo(xobj,cy-h); } else { ctx.lineTo(cx+2*f*scale,cy);} ctx.stroke();
+        // foco → paralelo
+        ctx.strokeStyle='#a78bfa'; ctx.beginPath(); ctx.moveTo(xobj,cy-h); if(type==='concave'){ ctx.lineTo(cx - f*scale, cy); ctx.moveTo(cx,cy-h); ctx.lineTo(0,cy-h); } else { ctx.lineTo(cx,cy); ctx.moveTo(cx,cy); ctx.lineTo(0,cy-h);} ctx.stroke();
+      } else {
+        ctx.strokeStyle='#22c55e'; ctx.lineWidth=2; ctx.beginPath(); ctx.moveTo(xobj,cy-h); ctx.lineTo(cx,cy-h); ctx.moveTo(cx,cy-h); ctx.lineTo(cx + dobj*scale, cy-h); ctx.stroke();
+      }
+      // imagen
+      if(type!=='plane' && Math.abs(di)*scale < W/2 && Math.abs(di)>1){ const xi = cx - Math.abs(di)*scale; const hi=Math.abs(M)*h*(M>0?1:-1); ctx.strokeStyle=di>0?'#60a5fa':'#f472b6'; ctx.lineWidth=3; ctx.beginPath(); ctx.moveTo(xi,cy); ctx.lineTo(xi, cy - hi); ctx.stroke(); }
+      if(type!=='plane'){ ctx.fillStyle='#f59e0b'; ctx.beginPath(); ctx.arc(cx - Math.abs(f)*scale, cy, 4, 0, 2*Math.PI); ctx.fill(); }
+      document.getElementById('mir_di').textContent = di.toFixed(1)+' cm';
+      document.getElementById('mir_M').textContent = M.toFixed(2)+'×';
+      document.getElementById('mir_type').textContent = imgType;
+    }
+    ['mirrorType','mirrorF','mirrorObj'].forEach(id=>document.getElementById(id).addEventListener('input',drawMirror));
+
+    // ===== Init =====
+    refreshTM(); drawLens(); drawMirror(); drawRR();
+
+  </script>
+</body>
+</html>
